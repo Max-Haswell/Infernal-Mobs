@@ -78,3 +78,11 @@ Translations ship for English, German, Italian, Chinese and Russian (`ru_RU`).
 Original mod by AtomicStryker; GTNewHorizons port and maintenance by the GTNH contributors.
 
 Distribution is governed by the upstream author's terms in [`license atomicstryker.txt`](license%20atomicstryker.txt): modpacks may include the mod, standalone redistribution is restricted — please check that file before redistributing.
+
+## Release process
+
+Releases are published automatically by GitHub Actions when a tag is pushed (`release-tags.yml`):
+
+1. Add release notes to `.changelogs/<tag>.md` (e.g. `.changelogs/v2.md`) in the established format: a «Внесённые изменения» table (numbered rows, each linking its commit), then an «Установка» section naming the exact jar. The release workflow uses this file as the release body instead of auto-generated notes; for non-first releases also end with a `Полный список коммитов: [vPrev...vNew](...)` footer linking the compare view.
+2. Commit, push to the repository, then tag (`git tag -a vN`) and push the tag.
+3. The workflow builds the mod and publishes the GitHub release with artifacts named `Infernal.Mobs-vN.jar` (plus `-dev` and `-sources`). Afterwards set the release title to `Infernal Mobs - vN` if needed.
