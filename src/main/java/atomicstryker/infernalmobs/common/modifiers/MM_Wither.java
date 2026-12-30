@@ -28,8 +28,10 @@ public class MM_Wither extends MobModifier {
                 .getIsEntityAllowedTarget(source.getEntity())
             && !(source instanceof EntityDamageSourceIndirect)
             && !source.isProjectile()) {
-            ((EntityLivingBase) source.getEntity())
-                .addPotionEffect(new PotionEffect(Potion.wither.id, potionDuration, 0));
+            EntityLivingBase ent = (EntityLivingBase) source.getEntity();
+            if (!ent.isPotionActive(Potion.wither)) {
+                ent.addPotionEffect(new PotionEffect(Potion.wither.id, potionDuration, 0));
+            }
         }
 
         return super.onHurt(mob, source, damage);
@@ -38,7 +40,7 @@ public class MM_Wither extends MobModifier {
     @Override
     public float onAttack(EntityLivingBase entity, DamageSource source, float damage) {
         if (entity != null && InfernalMobsCore.instance()
-            .getIsEntityAllowedTarget(entity)) {
+            .getIsEntityAllowedTarget(entity) && !entity.isPotionActive(Potion.wither)) {
             entity.addPotionEffect(new PotionEffect(Potion.wither.id, potionDuration, 0));
         }
 

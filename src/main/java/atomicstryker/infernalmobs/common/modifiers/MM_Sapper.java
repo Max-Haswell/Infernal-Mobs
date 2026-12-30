@@ -6,6 +6,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSourceIndirect;
 import net.minecraftforge.common.config.Configuration;
 
 import atomicstryker.infernalmobs.common.InfernalMobsCore;
@@ -24,7 +25,9 @@ public class MM_Sapper extends MobModifier {
     public float onHurt(EntityLivingBase mob, DamageSource source, float damage) {
         if (source.getEntity() != null && (source.getEntity() instanceof EntityLivingBase)
             && InfernalMobsCore.instance()
-                .getIsEntityAllowedTarget(source.getEntity())) {
+                .getIsEntityAllowedTarget(source.getEntity())
+            && !(source instanceof EntityDamageSourceIndirect)
+            && !source.isProjectile()) {
             EntityLivingBase ent = (EntityLivingBase) source.getEntity();
             if (!ent.isPotionActive(Potion.hunger)) {
                 ent.addPotionEffect(new PotionEffect(Potion.hunger.id, potionDuration, 0));
@@ -37,7 +40,7 @@ public class MM_Sapper extends MobModifier {
     @Override
     public float onAttack(EntityLivingBase entity, DamageSource source, float damage) {
         if (entity != null && InfernalMobsCore.instance()
-            .getIsEntityAllowedTarget(entity) && !entity.isPotionActive(Potion.poison)) {
+            .getIsEntityAllowedTarget(entity) && !entity.isPotionActive(Potion.hunger)) {
             entity.addPotionEffect(new PotionEffect(Potion.hunger.id, potionDuration, 0));
         }
 
