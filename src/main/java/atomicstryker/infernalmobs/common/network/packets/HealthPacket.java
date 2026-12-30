@@ -13,6 +13,14 @@ import io.netty.channel.ChannelHandlerContext;
 
 public class HealthPacket implements IPacket {
 
+    /**
+     * Server-side requests name the asking player in the payload, which a modified client could spoof. The reply only
+     * ever goes to the named player, so the remaining impact of spoofing is unwanted replies. Limiting answers to
+     * entities in the named player's world and near them keeps that impact down to data the player's own client would
+     * legitimately request anyway.
+     */
+    private static final double MAX_REQUEST_DISTANCE_SQ = 256D * 256D;
+
     private String stringData;
     private int entID;
     private float health;
@@ -29,8 +37,7 @@ public class HealthPacket implements IPacket {
 
     @Override
     public void writeBytes(ChannelHandlerContext ctx, ByteBuf bytes) {
-        bytes.writeShort(stringData.length());
-        for (char c : stringData.toCharArray()) bytes.writeChar(c);
+        PacketIO.writeString(bytes, stringData);
         bytes.writeInt(entID);
         bytes.writeFloat(health);
         bytes.writeFloat(maxhealth);
@@ -38,10 +45,11 @@ public class HealthPacket implements IPacket {
 
     @Override
     public void readBytes(ChannelHandlerContext ctx, ByteBuf bytes) {
-        short len = bytes.readShort();
-        char[] chars = new char[len];
-        for (int i = 0; i < len; i++) chars[i] = bytes.readChar();
-        stringData = String.valueOf(chars);
+        try {
+            stringData = PacketIO.readString(bytes);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
         entID = bytes.readInt();
         health = bytes.readFloat();
         maxhealth = bytes.readFloat();
@@ -55,12 +63,13 @@ public class HealthPacket implements IPacket {
                 .func_152612_a(stringData);
             if (p != null) {
                 Entity ent = p.worldObj.getEntityByID(entID);
-                if (ent instanceof EntityLivingBase) {
+                if (ent instanceof EntityLivingBase && ent.worldObj == p.worldObj
+                    && ent.getDistanceSqToEntity(p) <= MAX_REQUEST_DISTANCE_SQ) {
                     EntityLivingBase e = (EntityLivingBase) ent;
                     MobModifier mod = InfernalMobsCore.getMobModifiers(e);
                     if (mod != null) {
-                        health = e.getHealth();
-                        maxhealth = e.getMaxHealth();
+                        health = mod.getActualHealth(e);
+                        maxhealth = mod.getActualMaxHealth(e);
                         InfernalMobsCore.instance().networkHelper
                             .sendPacketToPlayer(new HealthPacket(stringData, entID, health, maxhealth), p);
                     }

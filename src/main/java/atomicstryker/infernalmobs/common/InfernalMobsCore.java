@@ -74,7 +74,6 @@ import atomicstryker.infernalmobs.common.network.packets.HealthPacket;
 import atomicstryker.infernalmobs.common.network.packets.KnockBackPacket;
 import atomicstryker.infernalmobs.common.network.packets.MobModsPacket;
 import atomicstryker.infernalmobs.common.network.packets.VelocityPacket;
-import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Mod;
@@ -266,6 +265,7 @@ public class InfernalMobsCore {
         disableHealthBar = config.get(Configuration.CATEGORY_GENERAL, "disableGUIoverlay", false, "Disables the ingame Health and Name overlay").getBoolean(false);
         modHealthFactor = config.get(Configuration.CATEGORY_GENERAL, "mobHealthFactor", "1.0", "Multiplier applied ontop of all of the modified Mobs health").getDouble(1.0D);
         // spotless:on
+        validateConfigValues();
 
         parseItemsForList(
             config.get(
@@ -311,6 +311,62 @@ public class InfernalMobsCore {
         if (config.hasChanged()) config.save();
     }
 
+    static int clampRarity(int value) {
+        return Math.max(1, value);
+    }
+
+    static int clampModifierCount(int value) {
+        return Math.max(0, value);
+    }
+
+    static double clampHealthFactor(double value) {
+        return value > 0 && !Double.isInfinite(value) ? value : 1.0D;
+    }
+
+    private void validateConfigValues() {
+        eliteRarity = validatedRarity("eliteRarity", eliteRarity);
+        ultraRarity = validatedRarity("ultraRarity", ultraRarity);
+        infernoRarity = validatedRarity("infernoRarity", infernoRarity);
+        minEliteModifiers = validatedModifierCount("minEliteModifiers", minEliteModifiers);
+        maxEliteModifiers = validatedModifierCount("maxEliteModifiers", maxEliteModifiers);
+        minUltraModifiers = validatedModifierCount("minUltraModifiers", minUltraModifiers);
+        maxUltraModifiers = validatedModifierCount("maxUltraModifiers", maxUltraModifiers);
+        minInfernoModifiers = validatedModifierCount("minInfernoModifiers", minInfernoModifiers);
+        maxInfernoModifiers = validatedModifierCount("maxInfernoModifiers", maxInfernoModifiers);
+        double clampedHealthFactor = clampHealthFactor(modHealthFactor);
+        if (clampedHealthFactor != modHealthFactor) {
+            FMLLog.log(
+                "InfernalMobs",
+                Level.ERROR,
+                String.format(
+                    "Config value mobHealthFactor must be a positive finite number but was %s, using 1.0 instead",
+                    modHealthFactor));
+            modHealthFactor = clampedHealthFactor;
+        }
+    }
+
+    private int validatedRarity(String name, int value) {
+        int clamped = clampRarity(value);
+        if (clamped != value) {
+            FMLLog.log(
+                "InfernalMobs",
+                Level.ERROR,
+                String.format("Config value %s must be at least 1 but was %d, clamping to %d", name, value, clamped));
+        }
+        return clamped;
+    }
+
+    private int validatedModifierCount(String name, int value) {
+        int clamped = clampModifierCount(value);
+        if (clamped != value) {
+            FMLLog.log(
+                "InfernalMobs",
+                Level.ERROR,
+                String.format("Config value %s must not be negative but was %d, clamping to %d", name, value, clamped));
+        }
+        return clamped;
+    }
+
     private void parseIDsForList(String dimensionIDs, ArrayList<Integer> list) {
         dimensionIDs = dimensionIDs.trim();
         for (String s : dimensionIDs.split(",")) {
@@ -339,13 +395,36 @@ public class InfernalMobsCore {
         Random rand = new Random();
         itemIDs = itemIDs.trim();
         for (String s : itemIDs.split(",")) {
-            String[] meta = s.split("-");
+            String trimmed = s.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String[] meta = trimmed.split("-");
 
-            Object itemOrBlock = parseOrFind(meta[0]);
+            Object itemOrBlock = parseOrFind(meta[0].trim());
             if (itemOrBlock != null) {
-                int imeta = (meta.length > 1) ? Integer.parseInt(meta[1]) : 0;
-                int stackSize = (meta.length > 2) ? Integer.parseInt(meta[2]) : 1;
-                int randomizer = (meta.length > 3) ? Integer.parseInt(meta[3]) + 1 : 1;
+                int imeta;
+                int stackSize;
+                int randomizer;
+                try {
+                    imeta = (meta.length > 1) ? Integer.parseInt(meta[1].trim()) : 0;
+                    stackSize = (meta.length > 2) ? Integer.parseInt(meta[2].trim()) : 1;
+                    randomizer = (meta.length > 3) ? Integer.parseInt(meta[3].trim()) + 1 : 1;
+                } catch (NumberFormatException e) {
+                    FMLLog.log(
+                        "InfernalMobs",
+                        Level.ERROR,
+                        String.format(
+                            "Configured item ID %s has a non-numeric meta/stackSize/randomizer part! Ignoring entry",
+                            trimmed));
+                    continue;
+                }
+                if (imeta < 0) {
+                    imeta = 0;
+                }
+                if (stackSize < 1) {
+                    stackSize = 1;
+                }
                 if (randomizer < 1) {
                     randomizer = 1;
                 }
@@ -383,25 +462,23 @@ public class InfernalMobsCore {
         if (!entity.worldObj.isRemote) {
             if (!getIsRareEntity(entity)) {
                 if (isClassAllowed(entity)
-                    && (checkEntityClassForced(entity) || entity.worldObj.rand.nextInt(eliteRarity) == 0)) {
+                    && (checkEntityClassForced(entity)
+                        || entity.worldObj.rand.nextInt(Math.max(1, eliteRarity)) == 0)) {
                     try {
                         Integer tEntityDim = entity.dimension;
 
                         // Skip Infernal-Spawn when Dimension is Blacklisted
                         if (dimensionBlackList.contains(tEntityDim)) {
-                            // System.out.println("InfernalMobsCore skipped spawning InfernalMob due blacklisted
-                            // Dimension");
                         } else {
                             MobModifier mod = createMobModifiers(entity);
                             if (mod != null) {
                                 addEntityModifiers(entity, mod, false);
-                                // System.out.println("InfernalMobsCore modded mob: "+entity+", id
-                                // "+entity.getEntityId()+": "+mod.getLinkedModName());
                             }
                         }
                     } catch (Exception e) {
-                        FMLLog.log("InfernalMobs", Level.ERROR, "processEntitySpawn() threw an exception");
-                        FMLLog.severe(e.getMessage());
+                        FMLCommonHandler.instance()
+                            .getFMLLogger()
+                            .log(Level.ERROR, "processEntitySpawn() threw an exception", e);
                     }
                 }
             }
@@ -504,18 +581,19 @@ public class InfernalMobsCore {
 
         int minModifiers = minEliteModifiers;
         int maxModifiers = maxEliteModifiers;
-        if (entity.worldObj.rand.nextInt(ultraRarity) == 0) // ultra mobs
+        if (entity.worldObj.rand.nextInt(Math.max(1, ultraRarity)) == 0) // ultra mobs
         {
             minModifiers = minUltraModifiers;
             maxModifiers = maxUltraModifiers;
-            if (entity.worldObj.rand.nextInt(infernoRarity) == 0) // infernal mobs
+            if (entity.worldObj.rand.nextInt(Math.max(1, infernoRarity)) == 0) // infernal mobs
             {
                 minModifiers = minInfernoModifiers;
                 maxModifiers = maxInfernoModifiers;
             }
         }
-        int number = Math.min(minModifiers, maxModifiers) + entity.worldObj.rand
-            .nextInt((Math.max(minModifiers, maxModifiers) - Math.min(minModifiers, maxModifiers)) + 1);
+        int lowestModifiers = Math.max(0, Math.min(minModifiers, maxModifiers));
+        int highestModifiers = Math.max(lowestModifiers, Math.max(minModifiers, maxModifiers));
+        int number = lowestModifiers + entity.worldObj.rand.nextInt(highestModifiers - lowestModifiers + 1);
 
         MobModifier lastMod = null;
         while (number > 0 && !possibleMods.isEmpty()) // so long we need more
@@ -530,16 +608,17 @@ public class InfernalMobsCore {
             boolean allowed = true;
             if (nextMod.getBlackListMobClasses() != null) {
                 for (Class<?> cl : nextMod.getBlackListMobClasses()) {
-                    if (entity.getClass()
-                        .isAssignableFrom(cl)) {
+                    if (cl.isAssignableFrom(entity.getClass())) {
                         allowed = false;
                         break;
                     }
                 }
             }
             if (lastMod != null) {
-                if (lastMod.getModsNotToMixWith() != null) {
-                    for (Class<?> cl : lastMod.getModsNotToMixWith()) {
+                if (lastMod.bansModifier(nextMod.getClass())) {
+                    allowed = false;
+                } else if (nextMod.getModsNotToMixWith() != null) {
+                    for (Class<?> cl : nextMod.getModsNotToMixWith()) {
                         if (lastMod.containsModifierClass(cl)) {
                             allowed = false;
                             break;
@@ -644,7 +723,6 @@ public class InfernalMobsCore {
         Entity ent = world.getEntityByID(entID);
         if (ent != null) {
             addEntityModifiersByString((EntityLivingBase) ent, mods);
-            // System.out.println("Client added remote infernal mod on entity "+ent+", is now "+mod.getModName());
         }
     }
 
@@ -733,20 +811,15 @@ public class InfernalMobsCore {
     }
 
     public void sendHealthPacket(EntityLivingBase mob, float health) {
+        MobModifier mod = getMobModifiers(mob);
+        float maxHealth = mod != null ? mod.getActualMaxHealth(mob) : mob.getMaxHealth();
         networkHelper.sendPacketToAllAroundPoint(
-            new HealthPacket("", mob.getEntityId(), mob.getHealth(), mob.getMaxHealth()),
+            new HealthPacket("", mob.getEntityId(), health, maxHealth),
             new TargetPoint(mob.dimension, mob.posX, mob.posY, mob.posZ, 32d));
     }
 
     public void sendHealthRequestPacket(EntityLivingBase mob) {
-        networkHelper.sendPacketToServer(
-            new HealthPacket(
-                FMLClientHandler.instance()
-                    .getClient().thePlayer.getGameProfile()
-                        .getName(),
-                mob.getEntityId(),
-                0f,
-                0f));
+        proxy.sendHealthRequestPacket(mob);
     }
 
     public void sendAirPacket(EntityPlayerMP target, int lastAir) {
@@ -762,8 +835,6 @@ public class InfernalMobsCore {
             Map<EntityLivingBase, MobModifier> mobsmap = InfernalMobsCore.proxy.getRareMobs();
             for (EntityLivingBase mob : mobsmap.keySet()) {
                 if (mob.isDead || !mob.worldObj.loadedEntityList.contains(mob)) {
-                    // System.out.println("Removed unloaded Entity "+mob+" with ID "+mob.getEntityId()+" from
-                    // rareMobs");
                     removeEntFromElites(mob);
                 }
             }
@@ -870,12 +941,20 @@ public class InfernalMobsCore {
         return useSimpleEntityClassNames;
     }
 
+    /**
+     * @deprecated Use {@link #getIsHealthBarDisabled()} instead.
+     */
+    @Deprecated
     public boolean isDisableHealthBar() {
-        return disableHealthBar;
+        return getIsHealthBarDisabled();
     }
 
+    /**
+     * @deprecated Use {@link #getMobModHealthFactor()} instead.
+     */
+    @Deprecated
     public double getModHealthFactor() {
-        return modHealthFactor;
+        return getMobModHealthFactor();
     }
 
     public ArrayList<ModifierLoader<?>> getModifierLoaders() {

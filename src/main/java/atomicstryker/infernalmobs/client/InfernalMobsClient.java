@@ -366,10 +366,23 @@ public class InfernalMobsClient implements ISidedProxy {
         if (ent instanceof EntityLivingBase) {
             MobModifier mod = InfernalMobsCore.getMobModifiers((EntityLivingBase) ent);
             if (mod != null) {
-                // System.out.printf("health packet [%f of %f] for %s\n", health, maxhealth, ent);
                 mod.setActualHealth(health, maxhealth);
             }
         }
+    }
+
+    @Override
+    public void sendHealthRequestPacket(EntityLivingBase mob) {
+        if (mc == null || mc.thePlayer == null) {
+            return;
+        }
+        InfernalMobsCore.instance().networkHelper.sendPacketToServer(
+            new HealthPacket(
+                mc.thePlayer.getGameProfile()
+                    .getName(),
+                mob.getEntityId(),
+                0f,
+                0f));
     }
 
     @Override

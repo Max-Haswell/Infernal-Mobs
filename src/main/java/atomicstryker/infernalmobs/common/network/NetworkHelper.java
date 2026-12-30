@@ -32,11 +32,6 @@ public class NetworkHelper {
     private final HashSet<Class<? extends IPacket>> registeredClasses;
 
     /**
-     * Set true when helper is about to send a packet, remains true until packet is out
-     */
-    private boolean isCurrentlySendingSemaphor;
-
-    /**
      * Creates an instance of the NetworkHelper with included channels for client and server communication.
      * Automatically registers the necessary channels and discriminators for the supplied Packet classes.
      *
@@ -57,77 +52,69 @@ public class NetworkHelper {
     /**
      * Sends the supplied Packet from a client to the server
      */
-    public void sendPacketToServer(IPacket packet) {
-        checkClassAndSync(packet.getClass());
+    public synchronized void sendPacketToServer(IPacket packet) {
+        checkClassRegistered(packet.getClass());
         clientOutboundChannel.attr(FMLOutboundHandler.FML_MESSAGETARGET)
             .set(FMLOutboundHandler.OutboundTarget.TOSERVER);
         clientOutboundChannel.writeOutbound(packet);
-        isCurrentlySendingSemaphor = false;
     }
 
     /**
      * Sends the supplied Packet from the server to the chosen Player
      */
-    public void sendPacketToPlayer(IPacket packet, EntityPlayerMP player) {
-        checkClassAndSync(packet.getClass());
+    public synchronized void sendPacketToPlayer(IPacket packet, EntityPlayerMP player) {
+        checkClassRegistered(packet.getClass());
         serverOutboundChannel.attr(FMLOutboundHandler.FML_MESSAGETARGET)
             .set(FMLOutboundHandler.OutboundTarget.PLAYER);
         serverOutboundChannel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS)
             .set(player);
         serverOutboundChannel.writeOutbound(packet);
-        isCurrentlySendingSemaphor = false;
     }
 
     /**
      * Sends a packet from the server to all currently connected players
      */
-    public void sendPacketToAllPlayers(IPacket packet) {
-        checkClassAndSync(packet.getClass());
+    public synchronized void sendPacketToAllPlayers(IPacket packet) {
+        checkClassRegistered(packet.getClass());
         serverOutboundChannel.attr(FMLOutboundHandler.FML_MESSAGETARGET)
             .set(FMLOutboundHandler.OutboundTarget.ALL);
         serverOutboundChannel.writeOutbound(packet);
-        isCurrentlySendingSemaphor = false;
     }
 
     /**
      * Sends a packet from the server to all players in a dimension around a location
      */
-    public void sendPacketToAllAroundPoint(IPacket packet, TargetPoint tp) {
-        checkClassAndSync(packet.getClass());
+    public synchronized void sendPacketToAllAroundPoint(IPacket packet, TargetPoint tp) {
+        checkClassRegistered(packet.getClass());
         serverOutboundChannel.attr(FMLOutboundHandler.FML_MESSAGETARGET)
             .set(FMLOutboundHandler.OutboundTarget.ALLAROUNDPOINT);
         serverOutboundChannel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS)
             .set(tp);
         serverOutboundChannel.writeOutbound(packet);
-        isCurrentlySendingSemaphor = false;
     }
 
     /**
      * Sends a packet from the server to all players in a dimension
      */
-    public void sendPacketToAllInDimension(IPacket packet, int dimension) {
-        checkClassAndSync(packet.getClass());
+    public synchronized void sendPacketToAllInDimension(IPacket packet, int dimension) {
+        checkClassRegistered(packet.getClass());
         serverOutboundChannel.attr(FMLOutboundHandler.FML_MESSAGETARGET)
             .set(FMLOutboundHandler.OutboundTarget.DIMENSION);
         serverOutboundChannel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS)
             .set(dimension);
         serverOutboundChannel.writeOutbound(packet);
-        isCurrentlySendingSemaphor = false;
     }
 
     /**
      * Since the crash that happens if we dont do this is complete garbage
      */
-    private void checkClassAndSync(Class<? extends IPacket> clazz) {
+    private void checkClassRegistered(Class<? extends IPacket> clazz) {
         if (!registeredClasses.contains(clazz)) {
             throw new RuntimeException("NetworkHelper got unknown Packet type " + clazz + " to send, critical error");
         }
 
-        // prevent concurrent packet sending
-        while (isCurrentlySendingSemaphor) {
-            Thread.yield();
-        }
-        isCurrentlySendingSemaphor = true;
+        // Concurrent packet sending is prevented by synchronizing the send methods:
+        // the embedded channel attributes used as target/args are shared global state.
     }
 
     /**

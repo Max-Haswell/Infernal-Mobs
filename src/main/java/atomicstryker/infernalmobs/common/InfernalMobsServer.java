@@ -54,4 +54,9 @@ public class InfernalMobsServer implements ISidedProxy {
         // NOOP
     }
 
+    @Override
+    public void sendHealthRequestPacket(EntityLivingBase mob) {
+        // NOOP, dedicated servers never request health updates from clients
+    }
+
 }

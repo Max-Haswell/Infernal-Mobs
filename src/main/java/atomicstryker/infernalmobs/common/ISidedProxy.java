@@ -23,4 +23,6 @@ public interface ISidedProxy {
     void onVelocityPacket(float xv, float yv, float zv);
 
     void onAirPacket(int air);
+
+    void sendHealthRequestPacket(EntityLivingBase mob);
 }

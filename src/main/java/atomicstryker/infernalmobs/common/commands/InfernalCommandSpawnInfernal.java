@@ -86,8 +86,10 @@ public class InfernalCommandSpawnInfernal extends CommandBase {
                     throw new WrongUsageException("Invalid SpawnInfernal command, no Entity [" + args[3] + "] known");
                 }
             } catch (Exception e) {
-                e.printStackTrace();
-                throw new WrongUsageException("Problem executing SpawnInfernal command, stacktrace printed...");
+                FMLCommonHandler.instance()
+                    .getFMLLogger()
+                    .log(Level.ERROR, "Problem executing SpawnInfernal command", e);
+                throw new WrongUsageException("Problem executing SpawnInfernal command, see server log for details");
             }
         }
     }

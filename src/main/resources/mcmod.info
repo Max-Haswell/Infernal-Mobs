@@ -5,9 +5,10 @@
   "description": "Diablo Style random Enchantments on Entities! Harder fights! More XP and enchanted loot!",
   "mcversion": "${minecraftVersion}",
   "version": "${modVersion}",
-  "url": "http://www.minecraftforum.net/topic/991952-",
+  "url": "https://github.com/Max-Haswell/Infernal-Mobs",
   "authors": [
-    "AtomicStryker"
+    "AtomicStryker",
+    "GTNewHorizons port contributors"
   ],
   "credits": "Forge devs",
   "logoFile": "assets/infernalmobs/textures/gui/logo.png",

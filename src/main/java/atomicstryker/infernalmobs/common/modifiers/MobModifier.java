@@ -128,6 +128,23 @@ public abstract class MobModifier {
     }
 
     /**
+     * @return true if this modifier, or any modifier linked behind it, bans the given modifier class from being
+     *         mixed in
+     */
+    public boolean bansModifier(Class<?> checkfor) {
+        Class<?>[] bans = getModsNotToMixWith();
+        if (bans != null) {
+            for (Class<?> banned : bans) {
+                if (banned.equals(checkfor)) {
+                    return true;
+                }
+            }
+        }
+
+        return nextMod != null && nextMod.bansModifier(checkfor);
+    }
+
+    /**
      * Called when local Spawn Processing is completed or when a client remote-attached Modifiers to a local Entity
      */
     public void onSpawningComplete(EntityLivingBase entity) {
@@ -152,7 +169,6 @@ public abstract class MobModifier {
      * @return true if death should be aborted
      */
     public boolean onDeath() {
-        // TODO does it properly fires for every mod in the chain including the first that it was called on ?
         attackTarget = null;
         if (nextMod != null) {
             return nextMod.onDeath();
@@ -193,7 +209,6 @@ public abstract class MobModifier {
      * @return damage to be applied after we processed the value
      */
     public float onAttack(EntityLivingBase entity, DamageSource source, float amount) {
-        // TODO does it properly fires for every mod in the chain including the first that it was called on ?
         if (nextMod != null) {
             return nextMod.onAttack(entity, source, amount);
         }
@@ -208,7 +223,6 @@ public abstract class MobModifier {
      * @return damage to be applied after we processed the value
      */
     public float onHurt(EntityLivingBase mob, DamageSource source, float amount) {
-        // TODO does it properly fires for every mod in the chain including the first that it was called on ?
         if (nextMod != null) {
             amount = nextMod.onHurt(mob, source, amount);
         } else if (source.getEntity() != null) {
@@ -225,7 +239,6 @@ public abstract class MobModifier {
      * passes the fall event to the modifier list
      */
     public boolean onFall(float distance) {
-        // TODO does it properly fires for every mod in the chain including the first that it was called on ?
         if (nextMod != null) {
             return nextMod.onFall(distance);
         }
@@ -236,7 +249,6 @@ public abstract class MobModifier {
      * passes the jump event to the modifier list
      */
     public void onJump(EntityLivingBase entityLiving) {
-        // TODO does it properly fires for every mod in the chain including the first that it was called on ?
         if (nextMod != null) {
             nextMod.onJump(entityLiving);
         }
@@ -246,7 +258,6 @@ public abstract class MobModifier {
      * passes the update event to the modifier list the return value is currently unused
      */
     public boolean onUpdate(EntityLivingBase mob) {
-        // TODO does it properly fires for every mod in the chain including the first that it was called on ?
         if (nextMod != null) {
             return nextMod.onUpdate(mob);
         } else {
@@ -344,6 +355,11 @@ public abstract class MobModifier {
     @Override
     public boolean equals(Object o) {
         return (o instanceof MobModifier && ((MobModifier) o).modName.equals(modName));
+    }
+
+    @Override
+    public int hashCode() {
+        return modName != null ? modName.hashCode() : 0;
     }
 
     /**

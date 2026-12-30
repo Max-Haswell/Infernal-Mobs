@@ -47,19 +47,21 @@ public class EntityEventHandler {
                 true,
                 "Anti Mob farming mechanic. Might cause overhead if enabled.")
             .getBoolean(true);
-        mobFarmCheckIntervals = config.get(
+        long checkIntervalMillis = config.get(
             Configuration.CATEGORY_GENERAL,
             "AntiMobFarmCheckInterval",
             30,
             "time in seconds between mob check intervals. Higher values cost more performance, but might be more accurate.")
             .getInt() * 1000L;
-        mobFarmDamageTrigger = (float) config
+        mobFarmCheckIntervals = Math.max(1000L, checkIntervalMillis);
+        float farmDamageThreshold = (float) config
             .get(
                 Configuration.CATEGORY_GENERAL,
                 "mobFarmDamageThreshold",
                 150D,
                 "Damage in chunk per interval that triggers anti farm effects")
             .getDouble(150D);
+        mobFarmDamageTrigger = Math.max(0F, farmDamageThreshold);
         if (config.hasChanged()) config.save();
 
         damageMap = new HashMap<>();
@@ -141,17 +143,22 @@ public class EntityEventHandler {
                     || event.source == DamageSource.lava
                     || event.source.getEntity() instanceof FakePlayer) {
                     ChunkCoordIntPair cpair = new ChunkCoordIntPair(
-                        (int) event.entityLiving.posX,
-                        (int) event.entityLiving.posZ);
+                        ((int) event.entityLiving.posX) >> 4,
+                        ((int) event.entityLiving.posZ) >> 4);
                     Float value = damageMap.get(cpair);
                     if (value == null) {
+                        boolean aggregated = false;
                         for (Entry<ChunkCoordIntPair, Float> e : damageMap.entrySet()) {
                             if (Math.abs(e.getKey().chunkXPos - cpair.chunkXPos) < 3) {
                                 if (Math.abs(e.getKey().chunkZPos - cpair.chunkZPos) < 3) {
                                     e.setValue(e.getValue() + event.ammount);
+                                    aggregated = true;
                                     break;
                                 }
                             }
+                        }
+                        if (!aggregated) {
+                            damageMap.put(cpair, event.ammount);
                         }
                     } else {
                         damageMap.put(cpair, value + event.ammount);
