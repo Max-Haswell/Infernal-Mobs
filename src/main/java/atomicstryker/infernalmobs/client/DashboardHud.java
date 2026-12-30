@@ -115,7 +115,9 @@ public final class DashboardHud {
             width = Math.max(width, font.getStringWidth(modifiers[i]));
             bottom = MODIFIERS_TOP + i * LINE_SPACING + font.FONT_HEIGHT;
         }
-        return new HudBounds(screenWidth / 2 - width / 2, NAME_TOP, width, bottom - NAME_TOP);
+        int shift = WailaHudCompat.verticalShift(screenWidth, width);
+        int top = NAME_TOP + shift;
+        return new HudBounds(screenWidth / 2 - width / 2, top, width, bottom + shift - top);
     }
 
     private static void drawCentered(FontRenderer font, String text, int centerX, int y, int color) {

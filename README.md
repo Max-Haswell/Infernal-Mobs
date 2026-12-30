@@ -9,6 +9,7 @@ Originally by AtomicStryker; this is the GTNewHorizons port for Minecraft 1.7.10
 - Requires Minecraft 1.7.10 with Forge 10.13.4.1614 (as shipped in GTNewHorizons packs).
 - Drop the built jar into your `mods/` folder. No other mods are required.
 - [Dashboard](https://github.com/GTNewHorizons/Dashboard) is an optional soft dependency: with it installed, the elite mob health bar can be moved/resized/hidden in Dashboard's HUD editor.
+- With [Waila](https://github.com/GTNewHorizons/Waila) installed, the health bar automatically stacks below the Waila tooltip when the two would overlap.
 
 ## Tiers
 

@@ -131,6 +131,15 @@ public class InfernalMobsClient implements ISidedProxy {
                     healthBarRetainTime = System.currentTimeMillis() + 3000L;
                 }
 
+                int barWidth = 182;
+                barWidth = Math.max(barWidth, mc.fontRenderer.getStringWidth(mod.getEntityDisplayName(target)));
+                for (String line : mod.getDisplayNames()) {
+                    if (line != null) {
+                        barWidth = Math.max(barWidth, mc.fontRenderer.getStringWidth(line));
+                    }
+                }
+                int wailaShift = WailaHudCompat.verticalShift(event.resolution.getScaledWidth(), barWidth);
+
                 if (dashboardLoaded && !DashboardHud
                     .beginRender(event.resolution, mod.getEntityDisplayName(target), mod.getDisplayNames())) {
                     return;
@@ -152,14 +161,14 @@ public class InfernalMobsClient implements ISidedProxy {
 
                     int lifeBarLeft = (int) (mod.getActualHealth(target) / mod.getActualMaxHealth(target)
                         * (float) (lifeBarLength + 1));
-                    byte y = 12;
+                    int y = 12 + wailaShift;
                     gui.drawTexturedModalRect(x, y, 0, 74, lifeBarLength, 5);
 
                     if (lifeBarLeft > 0) {
                         gui.drawTexturedModalRect(x, y, 0, 79, lifeBarLeft, 5);
                     }
 
-                    int yCoord = 1;
+                    int yCoord = 1 + wailaShift;
                     fontR.drawStringWithShadow(
                         buffer,
                         screenwidth / 2 - fontR.getStringWidth(buffer) / 2,
